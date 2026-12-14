@@ -48,6 +48,19 @@ test('concurrent live writers retain every row and release their locks', async t
   assertReleased(dir, ['shop.csv']);
 });
 
+// The Windows EPERM/EBUSY lock race lost a row in about 1 round in 10, so a single round rarely catches it.
+const stressRounds = Number(process.env.PONYTAIL_LEDGER_STRESS_ROUNDS) || 0;
+test('concurrent live writers keep every row across repeated rounds', { skip: !stressRounds && 'set PONYTAIL_LEDGER_STRESS_ROUNDS' }, async t => {
+  for (let round = 0; round < stressRounds; round++) {
+    const dir = tempDir(t);
+    const file = path.join(dir, 'shop.csv');
+    await Promise.all(Array.from({ length: 24 }, (_, i) => runWriter({ file, header: HEADER, key: `session-${i}`, row: `session-${i},${i}` })));
+    const lines = fs.readFileSync(file, 'utf8').trim().split('\n');
+    assert.equal(lines.length, 25, `round ${round} kept ${lines.length - 1} of 24 rows`);
+    assertReleased(dir, ['shop.csv']);
+  }
+});
+
 test('a live update upgrades the header and replaces only the matching session', t => {
   const file = path.join(tempDir(t), 'shop.csv');
   fs.writeFileSync(file, 'key,old\nother,keep\nsession,first\n');

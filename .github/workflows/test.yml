@@ -48,4 +48,6 @@ jobs:
       - run: node --test tests/hooks-windows.test.js
       - run: node --test tests/config-atomic-write.test.js
       - run: node --test tests/band-ledger.test.js
+        env:
+          PONYTAIL_LEDGER_STRESS_ROUNDS: '40'
 
